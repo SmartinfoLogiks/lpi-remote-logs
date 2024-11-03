@@ -1,0 +1,48 @@
+{
+  "name": "logikslogs",
+  "version": "1.0.0",
+  "description": "Socket Based Log Server with High Availability System",
+  "main": "index.js",
+  "scripts": {
+    "start": "clear;node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "LogServer"
+  ],
+  "author": "bismay <bismay@smartinfologiks.com>",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.7.2",
+    "bunyan": "^1.8.15",
+    "bunyan-rotating-file-stream": "^1.6.3",
+    "crypto": "^1.0.1",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "glob": "^11.0.0",
+    "ioredis": "^4.0.0",
+    "js-base64": "^3.6.0",
+    "js-sha512": "^0.8.0",
+    "jsonwebtoken": "^9.0.2",
+    "lodash": "^4.17.21",
+    "md5": "^2.3.0",
+    "mime-types": "^2.1.35",
+    "moment": "^2.22.2",
+    "mongoose": "^5.13.3",
+    "mongoose-autopopulate": "^0.12.2",
+    "mongoose-plugin-autoinc": "^1.1.9",
+    "mongoose-string-query": "^0.2.5",
+    "mongoose-timestamp": "^0.6.0",
+    "nanoid": "^3.1.22",
+    "node-cron": "^3.0.3",
+    "sha1": "^1.1.1",
+    "shortid": "^2.2.16",
+    "uuid": "^8.3.1",
+    "validatorjs": "^3.20.0",
+    "ws": "^8.18.0",
+    "xml2js": "^0.6.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.4"
+  }
+}
