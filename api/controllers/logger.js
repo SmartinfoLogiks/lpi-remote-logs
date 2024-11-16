@@ -24,22 +24,22 @@ module.exports = {
 
 		switch(logLevel) {
             case "trace":
-                _LOGGER.trace(logObj);
+                LOGGER.trace(logObj);
             break;
             case "debug":
-                _LOGGER.debug(logObj);
+                LOGGER.debug(logObj);
             break;
             case "info":
-                _LOGGER.info(logObj);
+                LOGGER.info(logObj);
             break;
             case "warn":
-                _LOGGER.warn(logObj);
+                LOGGER.warn(logObj);
             break;
             case "error":
-                _LOGGER.error(logObj);
+                LOGGER.error(logObj);
             break;
             case "fatal":
-                _LOGGER.fatal(logObj);
+                LOGGER.fatal(logObj);
             break;
             default:
                 return false;
@@ -49,6 +49,6 @@ module.exports = {
     },
 
     getLogger: function() {
-        return _LOGGER;
+        return LOGGER;
     }
 };

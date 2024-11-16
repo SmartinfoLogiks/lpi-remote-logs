@@ -12,12 +12,8 @@ module.exports = {
           });
         
         
-        app.listen(_CONFIG.PORT, () => {
-            console.log("\n\x1b[34m%s\x1b[0m",`LogServer Started @ `+moment().format()+` and can be accessed on http://localhost:${process.env.HOOK_PORT}/`);
-        
-            console.log("\n\x1b[34m%s\x1b[0m","LogServer Initialization Completed @ "+moment().format());
+        app.listen(CONFIG.port, () => {
+            printObj(`API Started @ `+moment().format()+` and can be accessed on http://${CONFIG.host}:${CONFIG.port}/`, 'sky');
           })
-
-        printObj("AppServer Initiated", "sky");
     }
 }

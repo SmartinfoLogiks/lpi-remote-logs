@@ -24,8 +24,8 @@ if(CONFIG==null) {
 	console.log("\x1b[31m%s\x1b[0m","\nLogiksLog Server Configuration Not Found");
 	process.exit(0);
 }
-global._LOGGER = CONFIG.LOGGER;
-global._CONFIG = CONFIG;
+global.LOGGER = CONFIG.LOGGER;
+global.CONFIG = CONFIG;
 
 //Initialize Helpers
 fs.readdirSync('./api/helpers/').forEach(function(file) {
@@ -59,7 +59,7 @@ fs.readdirSync('./api/controllers/').forEach(function(file) {
 //Process Cleanup
 function exitHandler(options, exitCode) {
     if(options=="exit") return;
-    console.log("\n\x1b[34m%s\x1b[0m","LogiksLog Server Shutting Down @ "+moment().format());
+    console.log("\n\x1b[31m%s\x1b[0m","LogiksLog Server Shutting Down @ "+moment().format());
 	process.exit(0);
 }
 
@@ -70,3 +70,7 @@ function exitHandler(options, exitCode) {
 process.on('uncaughtException', function(err) {
     console.error(err.name,err.message,err.stack);
 });
+
+setTimeout(function() {
+    console.log("\n\x1b[31m%s\x1b[0m","LogServer Initialization Completed @ "+moment().format());
+}, 1000);
