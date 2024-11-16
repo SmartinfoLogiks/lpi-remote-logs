@@ -18,6 +18,39 @@ module.exports = {
         printObj(`LogManager Initalized with ${Object.keys(CONFIG.logkeys).length} Connectors`, "sky");
     },
 
+    loadConnection: function(logID, clientIP, callback) {
+        if(CONFIG.logkeys[logID]==null) {
+            callback(false, "Unidentied Log Connector");
+            return;
+        }
+        const logObject = CONFIG.logkeys[logID];
+
+        if(LOGS[logID]==null) {
+            LOGS[logID] = {
+                "data": logObject,
+                "socks": [],
+                "dbcon": false,
+            };
+        }
+
+        if(!LOGS[logID].dbcon) {
+            if(logObject.logdb!=null) {
+                connectDB(logID, logObject.logdb, function(dbConnector) {
+                    if(!dbConnector) {
+                        printObj(`LogDB connector failed for ${logID}`, "red");
+                    }
+                    LOGS[logID].dbcon = dbConnector;
+
+                    callback(logObject);
+                });
+            } else {
+                callback(logObject);
+            }
+        } else {
+            callback(logObject);
+        }
+    },
+
     validateConnection: function(logID, authKey, clientIP, sockID, callback) {
         // console.log("XXXX", logID, authKey, CONFIG.logkeys);
 
@@ -46,15 +79,19 @@ module.exports = {
         } else {
             LOGS[logID].socks.push(sockID);
         }
-        if(logObject.logdb!=null) {
-            connectDB(logID, logObject.logdb, function(dbConnector) {
-                if(!dbConnector) {
-                    printObj(`LogDB connector failed for ${logID}`, "red");
-                }
-                LOGS[logID].dbcon = dbConnector;
-
+        if(!LOGS[logID].dbcon) {
+            if(logObject.logdb!=null) {
+                connectDB(logID, logObject.logdb, function(dbConnector) {
+                    if(!dbConnector) {
+                        printObj(`LogDB connector failed for ${logID}`, "red");
+                    }
+                    LOGS[logID].dbcon = dbConnector;
+    
+                    callback(logObject);
+                });
+            } else {
                 callback(logObject);
-            });
+            }
         } else {
             callback(logObject);
         }
@@ -83,6 +120,7 @@ module.exports = {
     },
 
     logData: function(logID, logKey, logLevel, logData, callback) {
+        console.log("XXX", logID, logKey, logLevel, logData, LOGS);
         if(LOGS[logID]==null || !LOGS[logID].dbcon) {
             callback(false, "LogID initiation error (1)");
             return;

@@ -24,6 +24,11 @@ module.exports = {
 		secret: "xzvTWlri9UYso13b",
 		expires: (60*60) //1 hour of expiration
 	},
+	
+	plugin_server: {
+		url: "ws://localhost:8890/logdb",
+		auth_key: "mqLX9mCe"
+	},
 
     cache : {
 		enable: true,

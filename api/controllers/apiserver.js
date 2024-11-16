@@ -41,10 +41,10 @@ module.exports = {
                   return;
                 }
   
-                var logKey = data.logkey?data.logkey:"general";
-                var logLevel = data.loglevel?data.loglevel:"info";
                 var logData = data.data;
-  
+                var logKey = logData.logkey?logData.logkey:"general";
+                var logLevel = logData.loglevel?logData.loglevel:"info";
+                
                 LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
                   if(logID)
                     sendMessage(res, {"status": "success", "logKey": logKey,"logid": logID});

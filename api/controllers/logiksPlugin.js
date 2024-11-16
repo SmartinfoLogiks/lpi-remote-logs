@@ -1,14 +1,140 @@
 //Socket Client for outward Connector as per LogiksPlugin Guidelines
 
-const { WebSocketServer } = require('ws')
+const WebSocket = require('ws');
+var pluginSocketServer = false;
+
+var PLUGIN_SERVERS = {};
+
+// Configuration for reconnection attempts
+const maxRetries = 100000; // Maximum number of retry attempts
+let retryCount = 0;   // Current retry attempt
+const baseRetryDelay = 1000; // Base delay in milliseconds (1 second)
 
 module.exports = {
 
     initialize: function() {
-
-        
-
+        connectWebSocket();
 
         printObj(`Socket Client/LogiksPlugins Started @ `+moment().format(), "sky");
     }
+}
+
+function sendMessage(ws, msgObj) {
+    var isBinary = false;
+    if(typeof msgObj == "object")
+      ws.send(JSON.stringify(msgObj), { binary: isBinary });
+    else if(Array.isArray(msgObj))
+      ws.send(JSON.stringify(msgObj), { binary: isBinary });
+    else
+      ws.send(msgObj, { binary: isBinary });
+}
+
+function retryConnection() {
+    retryCount++;
+    const retryDelay = baseRetryDelay * Math.pow(2, retryCount - 1); // Exponential backoff
+    console.log(`Retrying connection in ${retryDelay / 1000} seconds...`);
+  
+    setTimeout(() => {
+      connectWebSocket();
+    }, retryDelay);
+}
+
+function connectWebSocket() {
+    pluginSocketServer = new WebSocket(CONFIG.plugin_server.url, {
+        headers: {
+            Authorization: `Bearer ${CONFIG.plugin_server.auth_key}`,
+        }
+    });
+
+    const pingInterval = setInterval(() => {
+        if (pluginSocketServer.readyState === WebSocket.OPEN) {
+            pluginSocketServer.ping();
+            console.log('Ping sent');
+        }
+      }, 30000);
+
+    // Event: Connection opened
+    pluginSocketServer.on('open', () => {
+        retryCount = 0;
+        console.log('Connected to WebSocket server');
+    
+        // Example: Sending a message to the server
+        // const message = { type: 'greeting', content: 'Hello, Server!' };
+        // pluginSocketServer.send(JSON.stringify(message));
+    });
+    
+    // Event: Receiving a message from the server
+    pluginSocketServer.on('message', (data) => {
+        const ws = pluginSocketServer;
+        console.log("MESSAGE_RECIEVED", data.toString());
+
+        try {
+            data = JSON.parse(data.toString());
+
+            if(data.status) {
+                switch(data.status) {
+                    case "error":
+                        break;
+                    case "success":
+                        break;
+                    case "okay":
+                        break;
+                    default:
+                        break;
+                }
+                console.log("This is a response message", data);
+                return;
+            } else {
+                switch(data.cmd) {
+                    case "stats":
+                      sendMessage(ws, {"status": "success", "data": LOGMANAGER.stats(logID)});
+                      break;
+                    case "log":
+                      if(data.data==null) {
+                        sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
+                        return;
+                      }
+        
+                      var logData = data.data;
+                      var logKey = logData.logkey?logData.logkey:"general";
+                      var logLevel = logData.loglevel?logData.loglevel:"info";
+                      var logID = logData.logid?logData.logid:"default";
+
+                      LOGMANAGER.loadConnection(logID, "0.0.0.0", function() {
+                        LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
+                            if(logID)
+                              sendMessage(ws, {"status": "success", "logKey": logKey,"logid": logID});
+                            else
+                              sendMessage(ws, {"status": "error", "logKey": logKey, "msg": errorMessage1});
+                          });
+                      });
+                      break;
+                    default:
+                      sendMessage(ws, {"status": "error", "msg": "Command Not Supported"});
+                }
+            }
+          } catch(e) {
+            console.log("Parsing Error", e);
+            sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "Error parsing Message"});
+          }
+    });
+    
+    // Event: Connection closed
+    pluginSocketServer.on('close', (code, reason) => {
+        clearInterval(pingInterval);
+        console.log(`Connection closed. Code: ${code}, Reason: ${reason}`);
+
+        if (retryCount < maxRetries) {
+            retryConnection();
+        } else {
+            console.log('Max retries reached. Restarting Service.');
+            process.exit(0);
+        }
+    });
+    
+    // Event: Error handling
+    pluginSocketServer.on('error', (error) => {
+        console.error('WebSocket error:', error.message);
+        pluginSocketServer.close(); // Close connection on error to trigger retry
+    });
 }
