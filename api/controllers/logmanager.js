@@ -2,10 +2,19 @@
 
 const { MongoClient } = require('mongodb');
 
+//const AVBL_LOGGERS= {};
 const LOGS = {};
 
 module.exports = {
     initialize: function() {
+        try {
+            const LOGGERS = require(process.env.ROOT_PATH+"/api/loggers.json");
+            CONFIG.logkeys = LOGGERS.logkeys;
+        } catch(e) {
+            console.log("Error Loading Loggers", e.message);
+            CONFIG.logkeys = {};
+        }
+
         printObj(`LogManager Initalized with ${Object.keys(CONFIG.logkeys).length} Connectors`, "sky");
     },
 
