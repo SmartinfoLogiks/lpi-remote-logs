@@ -1,4 +1,4 @@
-//MicroService based connector common between all SmartinfoLogiks Products
+//Socket Server for Inward Connector as per LogiksPlugin Guidelines
 
 const { WebSocketServer } = require('ws')
 const sockserver = new WebSocketServer({ port: CONFIG.log_port });
@@ -90,7 +90,7 @@ module.exports = {
         });
     })
 
-    printObj(`Connector Started @ `+moment().format()+` and can be accessed on ws://${CONFIG.host}:${CONFIG.log_port}/`, "sky");
+    printObj(`Socket Server Started @ `+moment().format()+` and can be accessed on ws://${CONFIG.host}:${CONFIG.log_port}/`, "sky");
   }
 }
 
