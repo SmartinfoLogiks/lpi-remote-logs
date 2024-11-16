@@ -1,5 +1,7 @@
 //Logs Manager - manage all the connected logs and matches to appropriate log db
 
+const { MongoClient } = require('mongodb');
+
 const LOGS = {};
 
 module.exports = {
@@ -30,12 +32,23 @@ module.exports = {
             LOGS[logID] = {
                 "data": logObject,
                 "socks": [sockID],
-                "dbcon": true,
+                "dbcon": false,
             };
         } else {
             LOGS[logID].socks.push(sockID);
         }
-        callback(logObject);
+        if(logObject.logdb!=null) {
+            connectDB(logID, logObject.logdb, function(dbConnector) {
+                if(!dbConnector) {
+                    printObj(`LogDB connector failed for ${logID}`, "red");
+                }
+                LOGS[logID].dbcon = dbConnector;
+
+                callback(logObject);
+            });
+        } else {
+            callback(logObject);
+        }
     },
 
     stats: function(logID) {
@@ -50,8 +63,14 @@ module.exports = {
         }
     },
 
-    disconnect: function(logID) {
-        
+    disconnect: function(logID, sockID) {
+        if(LOGS[logID]!=null && LOGS[logID].dbcon) {
+            disconnectDB(LOGS[logID].dbcon, LOGS[logID].data.logdb);
+        }
+        var sockIndex = LOGS[logID]['socks'].indexOf(sockID);
+        if(sockIndex>=0) {
+            delete LOGS[logID]['socks'][sockIndex];
+        }
     },
 
     logData: function(logID, logKey, logLevel, logData, callback) {
@@ -67,9 +86,73 @@ module.exports = {
                 return;
             }
         }
+        logData = updateLogPacket(_.extend({
+            log_key: logKey,
+            log_level: logLevel,
+        }, logData), LOGS[logID].data);
 
-
-        console.log("XXX", LOGS[logID], logData);
-        callback({"status": "success", "logid": 0});
+        // console.log("XXX", LOGS[logID], logData, LOGS[logID].data.logdb);
+        if(LOGS[logID]!=null && LOGS[logID].dbcon) {
+            insertDBRecord(LOGS[logID].dbcon, LOGS[logID].data.logdb.type, logData, callback);
+        } else {
+            callback({"status": "success", "logid": 0});
+        }
     }
+}
+
+async function insertDBRecord(dbCon, dbType, logData, callback) {
+    // console.log("insertDBRecord", dbCon, dbType, logData);
+    
+    switch(dbType) {
+        case "mongodb":
+            try {
+                const collection = dbCon.collection(logData.log_key);
+                const result = await collection.insertOne(logData);
+                // console.log(`Document inserted with _id: ${result.insertedId}`);
+
+                callback(result.insertedId);
+            } catch(e) {
+                console.log(e);
+                callback(false, "Error Insert Log Record");
+            }
+            break;
+        default:
+            callback(0);
+    }
+}
+
+async function connectDB(logID, dbConfig, callback) {
+    switch(dbConfig.type) {
+        case "mongodb":
+            const client = new MongoClient(dbConfig.uri, { 
+                // useNewUrlParser: true, useUnifiedTopology: true
+             });
+            await client.connect();
+            const db = client.db(dbConfig.dbname);
+
+            printObj(`Connected to MongoDB - ${logID}/${dbConfig.dbname}`, "yellow");
+            
+            callback(db);
+            break;
+        default:
+            callback(false, "Not Supported");
+    }
+}
+
+function disconnectDB(dbCon, dbConfig) {
+    switch(dbConfig.type) {
+        case "mongodb":
+            dbCon.client.close();
+            break;
+    }
+}
+
+function updateLogPacket(logData, logConfig) {
+    logData.timestamp = moment().format("Y-M-D HH:mm:ss");
+
+    if(!logConfig.defaultData) logConfig.defaultData = {};
+
+    logData = _.extend({}, logConfig.defaultData, logData);
+
+    return logData;
 }

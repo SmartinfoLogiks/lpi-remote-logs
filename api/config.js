@@ -32,26 +32,32 @@ module.exports = {
 
 	logkeys: {
 		"default": {
-			"database": "test0",
 			"auth-key": "b2KxMlsE",
 			"validate": {
 				"b": "required"
-			}
+			},
+			"logdb": {
+				"type": "mongodb",
+				"uri": 'mongodb://127.0.0.1:27017',
+				"dbname": "test0",
+			},
 		},
 		"test1": {
-			"database": "test1",
-			"auth-key": "k3Rb7r3w"
+			"auth-key": "k3Rb7r3w",
+			"logdb": {
+				"type": "mongodb",
+				"uri": 'mongodb://127.0.0.1:27017',
+				"dbname": "test1",
+			},
 		},
 		"test2": {
-			"database": "test2",
-			"auth-key": "a3iPcQqD"
+			"auth-key": "a3iPcQqD",
+			"logdb": {
+				"type": "mongodb",
+				"uri": 'mongodb://127.0.0.1:27017',
+				"dbname": "test2",
+			},
 		}
-	},
-
-    logdb: {
-		enable: false,
-        type: "mongodb",
-		uri: 'mongodb://127.0.0.1:27017/'
 	},
 
     cache : {

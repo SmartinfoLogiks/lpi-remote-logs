@@ -36,7 +36,7 @@ module.exports = {
           ws.send(JSON.stringify({"status": "success", "sockid": sockID}));
           
           ws.on('close', () => {
-            LOGMANAGER.disconnect(logID);
+            LOGMANAGER.disconnect(logID, sockID);
             console.log('Client has disconnected!', sockID);
           })
           ws.onerror = function () {
