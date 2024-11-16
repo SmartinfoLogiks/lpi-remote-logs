@@ -27,7 +27,10 @@ module.exports = {
 	
 	plugin_server: {
 		url: "ws://localhost:8890/logdb",
-		auth_key: "mqLX9mCe"
+		auth_key: "mqLX9mCe",
+		maxRetries: 100000,
+		baseRetryDelay: 1000,
+		useExponentialBackoff: false
 	},
 
     cache : {

@@ -122,7 +122,7 @@ module.exports = {
     logData: function(logID, logKey, logLevel, logData, callback) {
         // console.log("XXX", logID, logKey, logLevel, logData, LOGS);
         if(LOGS[logID]==null || !LOGS[logID].dbcon) {
-            callback(false, "LogID initiation error (1)");
+            callback(false, "Required LogID not found");
             return;
         }
         if(LOGS[logID].data.validate) {

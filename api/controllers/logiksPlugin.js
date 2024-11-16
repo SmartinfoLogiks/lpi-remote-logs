@@ -6,9 +6,10 @@ var pluginSocketServer = false;
 var PLUGIN_SERVERS = {};
 
 // Configuration for reconnection attempts
-const maxRetries = 100000; // Maximum number of retry attempts
 let retryCount = 0;   // Current retry attempt
-const baseRetryDelay = 1000; // Base delay in milliseconds (1 second)
+const maxRetries = CONFIG.plugin_server.maxRetries; // Maximum number of retry attempts
+const baseRetryDelay = CONFIG.plugin_server.baseRetryDelay; // Base delay in milliseconds (1 second)
+const useExponentialBackoff = CONFIG.plugin_server.useExponentialBackoff; // Exponential backoff
 
 module.exports = {
 
@@ -88,12 +89,21 @@ function sendMessage(ws, msgObj) {
 
 function retryConnection() {
     retryCount++;
-    const retryDelay = baseRetryDelay * Math.pow(2, retryCount - 1); // Exponential backoff
-    console.log(`Retrying connection in ${retryDelay / 1000} seconds...`);
-  
-    setTimeout(() => {
-      connectWebSocket();
-    }, retryDelay);
+    if(useExponentialBackoff) {
+      const retryDelay = baseRetryDelay * Math.pow(2, retryCount - 1); // Exponential backoff
+      console.log(`Retrying connection in ${retryDelay / 1000} seconds...`);
+    
+      setTimeout(() => {
+        connectWebSocket();
+      }, retryDelay);
+    } else {
+      const retryDelay = baseRetryDelay * retryCount; // Sequential backoff
+      console.log(`Retrying connection in ${retryDelay / 1000} seconds...`);
+    
+      setTimeout(() => {
+        connectWebSocket();
+      }, retryDelay);
+    }
 }
 
 function connectWebSocket() {
