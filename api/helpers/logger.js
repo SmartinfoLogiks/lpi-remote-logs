@@ -12,7 +12,22 @@
  * 
  * */
 
+const bunyan = require('bunyan');
+// const RotatingFileStream = require('bunyan-rotating-file-stream');
+
+var LOGGEROBJ = null;
+
 module.exports = {
+
+    initialize: function() {
+		LOGGEROBJ = bunyan.createLogger({
+            name: "LOGIKS_LOGS",
+            streams: CONFIG.LOGGER.default
+        });
+
+		printObj("LOGGERS Initialized", "sky");
+    },
+
     /**
      * Logs a message with the given logLevel
      * @param {String} logObj - The message to log
@@ -24,22 +39,22 @@ module.exports = {
 
 		switch(logLevel) {
             case "trace":
-                LOGGER.trace(logObj);
+                LOGGEROBJ.trace(logObj);
             break;
             case "debug":
-                LOGGER.debug(logObj);
+                LOGGEROBJ.debug(logObj);
             break;
             case "info":
-                LOGGER.info(logObj);
+                LOGGEROBJ.info(logObj);
             break;
             case "warn":
-                LOGGER.warn(logObj);
+                LOGGEROBJ.warn(logObj);
             break;
             case "error":
-                LOGGER.error(logObj);
+                LOGGEROBJ.error(logObj);
             break;
             case "fatal":
-                LOGGER.fatal(logObj);
+                LOGGEROBJ.fatal(logObj);
             break;
             default:
                 return false;

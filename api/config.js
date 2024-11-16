@@ -50,7 +50,7 @@ module.exports = {
         type: "rabbit",
 		host: 'amqp://rabbit01:rabbit01@127.0.0.1:5672'
 	},
-
+	
     LOGGER: {
 		default: [
 			{

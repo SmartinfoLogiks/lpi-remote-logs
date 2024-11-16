@@ -27,6 +27,8 @@ if(CONFIG==null) {
 global.LOGGER = CONFIG.LOGGER;
 global.CONFIG = CONFIG;
 
+require('./api/core');
+
 //Initialize Helpers
 fs.readdirSync('./api/helpers/').forEach(function(file) {
     if ((file.indexOf(".js") > 0 && (file.indexOf(".js") + 3 == file.length))) {
@@ -36,6 +38,10 @@ fs.readdirSync('./api/helpers/').forEach(function(file) {
         console.log("> Loading Helper", clsName);
 
         global[clsName] = require(filePath);
+
+        if(global[clsName].initialize!=null) {
+            global[clsName].initialize();
+        }
     }
 });
 
