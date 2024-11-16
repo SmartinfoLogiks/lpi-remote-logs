@@ -30,10 +30,28 @@ module.exports = {
 		expires: (60*60) //1 hour of expiration
 	},
 
+	logkeys: {
+		"default": {
+			"database": "test0",
+			"auth-key": "b2KxMlsE",
+			"validate": {
+				"b": "required"
+			}
+		},
+		"test1": {
+			"database": "test1",
+			"auth-key": "k3Rb7r3w"
+		},
+		"test2": {
+			"database": "test2",
+			"auth-key": "a3iPcQqD"
+		}
+	},
+
     logdb: {
 		enable: false,
         type: "mongodb",
-		uri: 'mongodb://127.0.0.1:27017/logserver'
+		uri: 'mongodb://127.0.0.1:27017/'
 	},
 
     cache : {

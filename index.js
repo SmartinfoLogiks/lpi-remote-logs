@@ -10,8 +10,6 @@ global.fs = require('fs');
 global.path = require('path');
 global.md5 = require('md5');
 
-const express = require('express');
-global.app = express();
 const cron = require('node-cron');
 
 console.log("\x1b[34m%s\x1b[0m","\nLogiksLog Server Initialization Started @ "+moment().format(),"\n");
@@ -64,6 +62,8 @@ fs.readdirSync('./api/controllers/').forEach(function(file) {
 
 //Process Cleanup
 function exitHandler(options, exitCode) {
+    console.log("ERR_EXIT", exitCode);
+    
     if(options=="exit") return;
     console.log("\n\x1b[31m%s\x1b[0m","LogiksLog Server Shutting Down @ "+moment().format());
 	process.exit(0);

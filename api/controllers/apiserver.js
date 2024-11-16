@@ -1,6 +1,7 @@
 //App Server for default system
 
 const express = require('express');
+const app = express();
 
 module.exports = {
     initialize: function() {

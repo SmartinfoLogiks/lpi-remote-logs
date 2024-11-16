@@ -17,11 +17,6 @@ module.exports = {
 	welcome: "Welcome to LogiksLog Server",
 
     debug: true,
-	audit: false,
-	log_requests: false,
-	log_sql: false,
-	intercept_axios_request: false,
-	intercept_axios_response: false,
 	default_lang: "en-gb",
 
     SALT_KEY: "Srdn7hDM8gKdRgoj",
@@ -30,10 +25,22 @@ module.exports = {
 		expires: (60*60) //1 hour of expiration
 	},
 
+	logkeys: {
+		"default": {
+			"database": "test0"
+		},
+		"test1": {
+			"database": "test1"
+		},
+		"test2": {
+			"database": "test2"
+		}
+	},
+
     logdb: {
 		enable: false,
         type: "mongodb",
-		uri: 'mongodb://127.0.0.1:27017/logserver'
+		uri: 'mongodb://127.0.0.1:27017/'
 	},
 
     cache : {
