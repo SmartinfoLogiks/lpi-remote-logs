@@ -5,16 +5,65 @@ const app = express();
 
 module.exports = {
     initialize: function() {
-        app.use(express.json());
+      app.use(express.json());
 
-        app.get('/', (req, res, next) => {
-            res.send('Welcome to LogServer');
+      app.get('/', (req, res, next) => {
+          res.send(CONFIG.welcome);
+          return next();
+        });
+      
+      app.post('/:logid?', (req, res, next) => {
+          var sockID = generateID();
+
+          if(req.headers.authorization==null) {
+            res.send({"status": "error", "msg":"Authorization Missing"});
             return next();
+          }
+
+          const logID = (req.params.logid && req.params.logid.length>2)?req.url.substring(1):"default";
+          //const authKey = req.headers['auth-key'];
+          const authKey = req.headers.authorization.split(" ")[1];
+
+          LOGMANAGER.validateConnection(logID, authKey, getClientIP(req), sockID, function(logObject, errorMessage) {
+            if(!logObject) {
+              res.send({"status": "error", "msg": errorMessage});
+              return next();
+            }
+            var data = req.body;
+
+            switch(data.cmd) {
+              case "stats":
+                sendMessage(res, {"status": "success", "data": LOGMANAGER.stats(logID)});
+                break;
+              case "log":
+                if(data.data==null) {
+                  sendMessage(res, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
+                  return;
+                }
+  
+                var logKey = data.logkey?data.logkey:"general";
+                var logLevel = data.loglevel?data.loglevel:"info";
+                var logData = data.data;
+  
+                LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
+                  if(logID)
+                    sendMessage(res, {"status": "success", "logKey": logKey,"logid": logID});
+                  else
+                    sendMessage(res, {"status": "error", "logKey": logKey, "msg": errorMessage1});
+                });
+                break;
+              default:
+                sendMessage(res, {"status": "error", "msg": "Command Not Supported"});
+            }
           });
-        
-        
-        app.listen(CONFIG.port, () => {
-            printObj(`API Started @ `+moment().format()+` and can be accessed on http://${CONFIG.host}:${CONFIG.port}/`, 'sky');
-          })
+        });
+      
+      app.listen(CONFIG.port, () => {
+          printObj(`API Started @ `+moment().format()+` and can be accessed on http://${CONFIG.host}:${CONFIG.port}/`, 'sky');
+        })
     }
+}
+
+function sendMessage(res, mssObj) {
+  res.send(mssObj);
 }

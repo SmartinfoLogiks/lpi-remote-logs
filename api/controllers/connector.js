@@ -55,7 +55,12 @@ module.exports = {
 
               switch(data.cmd) {
                 case "stats":
-                  sendMessage(ws, {"status": "success", "data": LOGMANAGER.stats(logID)});
+                  sendMessage(ws, {"status": "success", "data": {
+                    "server": {
+                      "clients": Object.keys(SOCKET_REPO).length
+                    },
+                    "connector": LOGMANAGER.stats(logID)
+                  }});
                   break;
                 case "log":
                   if(data.data==null) {
