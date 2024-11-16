@@ -19,6 +19,46 @@ module.exports = {
     }
 }
 
+function recieveMessage(cmdKey, logData, callback) {
+  switch(cmdKey) {
+    case "stats":
+      sendMessage(ws, {"status": "success", "data": LOGMANAGER.stats(logID)});
+      break;
+    case "log":
+      if(data.data==null) {
+        sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
+        return;
+      }
+      
+      var logKey = logData.logkey?logData.logkey:"general";
+      var logLevel = logData.loglevel?logData.loglevel:"info";
+      var logID = logData.logid?logData.logid:"default";
+
+      LOGMANAGER.loadConnection(logID, "0.0.0.0", function() {
+        LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
+            callback(logID, errorMessage1);
+          });
+      });
+      break;
+    default:
+      sendMessage(ws, {"status": "error", "msg": "Command Not Supported"});
+  }
+}
+
+function recieveStatusMessage(data) {
+  console.log("This is a response message", data);
+  switch(data.status) {
+    case "error":
+        break;
+    case "success":
+        break;
+    case "okay":
+        break;
+    default:
+        break;
+  }
+}
+
 function sendMessage(ws, msgObj) {
     var isBinary = false;
     if(typeof msgObj == "object")
@@ -72,46 +112,14 @@ function connectWebSocket() {
             data = JSON.parse(data.toString());
 
             if(data.status) {
-                switch(data.status) {
-                    case "error":
-                        break;
-                    case "success":
-                        break;
-                    case "okay":
-                        break;
-                    default:
-                        break;
-                }
-                console.log("This is a response message", data);
-                return;
+              recieveStatusMessage(data);
             } else {
-                switch(data.cmd) {
-                    case "stats":
-                      sendMessage(ws, {"status": "success", "data": LOGMANAGER.stats(logID)});
-                      break;
-                    case "log":
-                      if(data.data==null) {
-                        sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
-                        return;
-                      }
-        
-                      var logData = data.data;
-                      var logKey = logData.logkey?logData.logkey:"general";
-                      var logLevel = logData.loglevel?logData.loglevel:"info";
-                      var logID = logData.logid?logData.logid:"default";
-
-                      LOGMANAGER.loadConnection(logID, "0.0.0.0", function() {
-                        LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
-                            if(logID)
-                              sendMessage(ws, {"status": "success", "logKey": logKey,"logid": logID});
-                            else
-                              sendMessage(ws, {"status": "error", "logKey": logKey, "msg": errorMessage1});
-                          });
-                      });
-                      break;
-                    default:
-                      sendMessage(ws, {"status": "error", "msg": "Command Not Supported"});
-                }
+                recieveMessage(data.cmd, data.data, function(logID, errorMessage1) {
+                  if(logID)
+                    sendMessage(ws, {"status": "success", "logid": logID});
+                  else
+                    sendMessage(ws, {"status": "error", "msg": errorMessage1});
+                });
             }
           } catch(e) {
             console.log("Parsing Error", e);
