@@ -53,35 +53,9 @@ module.exports = {
             try {
               data = JSON.parse(data.toString());
 
-              switch(data.cmd) {
-                case "stats":
-                  sendMessage(ws, {"status": "success", "data": {
-                    "server": {
-                      "clients": Object.keys(SOCKET_REPO).length
-                    },
-                    "connector": LOGMANAGER.stats(logID)
-                  }});
-                  break;
-                case "log":
-                  if(data.data==null) {
-                    sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
-                    return;
-                  }
-    
-                  var logKey = data.logkey?data.logkey:"general";
-                  var logLevel = data.loglevel?data.loglevel:"info";
-                  var logData = data.data;
-    
-                  LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
-                    if(logID)
-                      sendMessage(ws, {"status": "success", "logKey": logKey,"logid": logID});
-                    else
-                      sendMessage(ws, {"status": "error", "logKey": logKey, "msg": errorMessage1});
-                  });
-                  break;
-                default:
-                  sendMessage(ws, {"status": "error", "msg": "Command Not Supported"});
-              }
+              LOGIKSPLUGIN.recieveRAWMessage(data, ws, function(response, errorMessage1) {
+                console.log("SOCKSSERVER_RECIEVE_MESSAGE", response, errorMessage1);
+              });
             } catch(e) {
               console.log("Parsing Error", e);
               sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "Error parsing Message"});

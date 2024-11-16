@@ -16,6 +16,23 @@ module.exports = {
         connectWebSocket();
 
         printObj(`Socket Client/LogiksPlugins Started @ `+moment().format(), "sky");
+    },
+
+    recieveRAWMessage: function(data, ws, callback) {
+      if(data.status) {
+        recieveStatusMessage(data);
+      } else {
+          recieveMessage(data.cmd, data.data, function(response, errorMessage1) {
+            if(response)
+              sendMessage(ws, {"status": "success", "msg": response});
+            else
+              sendMessage(ws, {"status": "error", "msg": errorMessage1});
+          });
+      }
+    },
+
+    recieveMessage: function(cmdKey, logData, callback) {
+      recieveMessage(cmdKey, logData, callback)
     }
 }
 
@@ -25,7 +42,7 @@ function recieveMessage(cmdKey, logData, callback) {
       sendMessage(ws, {"status": "success", "data": LOGMANAGER.stats(logID)});
       break;
     case "log":
-      if(data.data==null) {
+      if(logData==null) {
         sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
         return;
       }
