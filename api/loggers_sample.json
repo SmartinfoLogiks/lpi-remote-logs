@@ -1,0 +1,15 @@
+{
+    "logkeys": {
+		"default": {
+			"auth-key": "key01",
+			"validate": {
+				"b": "required"
+			},
+			"logdb": {
+				"type": "mongodb",
+				"uri": "mongodb://127.0.0.1:27017",
+				"dbname": "logdb01"
+			}
+		}
+	}
+}
