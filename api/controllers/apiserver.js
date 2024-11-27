@@ -45,9 +45,26 @@ module.exports = {
                 var logKey = logData.logkey?logData.logkey:"general";
                 var logLevel = logData.loglevel?logData.loglevel:"info";
                 
-                LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logID, errorMessage1) {
-                  if(logID)
-                    sendMessage(res, {"status": "success", "logKey": logKey,"logid": logID});
+                LOGMANAGER.logData(logID, logKey, logLevel, logData, function(logInsertID, errorMessage1) {
+                  if(logInsertID)
+                    sendMessage(res, {"status": "success", "logKey": logKey, "_id": logInsertID});
+                  else
+                    sendMessage(res, {"status": "error", "logKey": logKey, "msg": errorMessage1});
+                });
+                break;
+              case "update":
+                if(data.data==null) {
+                  sendMessage(res, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
+                  return;
+                }
+
+                var logData = data.data;
+                var loguid = logData.loguid;
+                var logKey = logData.logkey?logData.logkey:"general";
+
+                LOGMANAGER.updateLog(logID, logKey, loguid, logData, function(logInsertID, errorMessage1) {
+                  if(logInsertID)
+                    sendMessage(res, {"status": "success", "logKey": logKey, "_id": logInsertID});
                   else
                     sendMessage(res, {"status": "error", "logKey": logKey, "msg": errorMessage1});
                 });

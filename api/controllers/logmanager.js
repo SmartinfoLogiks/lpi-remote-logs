@@ -144,7 +144,26 @@ module.exports = {
         } else {
             callback({"status": "success", "logid": 0});
         }
-    }
+    },
+
+    updateLog: function(logID, logKey, logUID, logData, callback) {
+        //console.log("XXX", logID, logUID, logData, LOGS);
+        if(LOGS[logID]==null || !LOGS[logID].dbcon) {
+            callback(false, "Required LogID not found");
+            return;
+        }
+        logData = updateLogPacket(_.extend({
+            log_key: logKey,
+            "updated_on": moment().format("Y-M-D HH:mm:ss")
+        }, logData), LOGS[logID].data);
+
+        // console.log("XXX", LOGS[logID], logData, LOGS[logID].data.logdb);
+        if(LOGS[logID]!=null && LOGS[logID].dbcon) {
+            updateDBRecord(LOGS[logID].dbcon, LOGS[logID].data.logdb.type, logUID, logData, callback);
+        } else {
+            callback({"status": "success", "logid": 0});
+        }
+    },
 }
 
 async function insertDBRecord(dbCon, dbType, logData, callback) {
@@ -158,6 +177,31 @@ async function insertDBRecord(dbCon, dbType, logData, callback) {
                 // console.log(`Document inserted with _id: ${result.insertedId}`);
 
                 callback(result.insertedId);
+            } catch(e) {
+                console.log(e);
+                callback(false, "Error Insert Log Record");
+            }
+            break;
+        default:
+            callback(0);
+    }
+}
+
+async function updateDBRecord(dbCon, dbType, logUID, logData, callback) {
+    if(!logUID) {
+        callback(0);
+        return;
+    }
+    switch(dbType) {
+        case "mongodb":
+            try {
+                const collection = dbCon.collection(logData.log_key);
+                const result = await collection.updateOne({
+                    loguid: logUID
+                }, {"$set": logData});
+                // console.log(`Document inserted with _id: ${result.insertedId}`);
+                
+                callback(logUID);
             } catch(e) {
                 console.log(e);
                 callback(false, "Error Insert Log Record");

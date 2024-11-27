@@ -58,6 +58,22 @@ function recieveMessage(cmdKey, logData, callback) {
           });
       });
       break;
+    case "update":
+      if(logData==null) {
+        sendMessage(ws, {"status": "error", "logKey": logKey, "msg": "LogData Missing"});
+        return;
+      }
+
+      var logID = logData.logid?logData.logid:"default";
+      var logKey = logData.logkey?logData.logkey:"general";
+      var loguid = logData.loguid;
+
+      LOGMANAGER.loadConnection(logID, "0.0.0.0", function() {
+        LOGMANAGER.updateLog(logID, logKey, loguid, logData, function(logUpdateID, errorMessage1) {
+            callback(logUpdateID, errorMessage1);
+          });
+      });
+      break;
     default:
       sendMessage(ws, {"status": "error", "msg": "Command Not Supported"});
   }
