@@ -37,7 +37,8 @@ module.exports = {
     }
 }
 
-function recieveMessage(cmdKey, logData, callback) {
+function recieveMessage(cmdKey, logData, callback, ws) {
+  // console.log("XXXXX", cmdKey, logData);
   switch(cmdKey) {
     case "stats":
       sendMessage(ws, {"status": "success", "data": LOGMANAGER.stats(logID)});
@@ -94,6 +95,8 @@ function recieveStatusMessage(data) {
 }
 
 function sendMessage(ws, msgObj) {
+    if(ws == null) return;
+
     var isBinary = false;
     if(typeof msgObj == "object")
       ws.send(JSON.stringify(msgObj), { binary: isBinary });
@@ -157,7 +160,7 @@ function connectWebSocket() {
             if(data.status) {
               recieveStatusMessage(data);
             } else {
-                recieveMessage(data.cmd, data.data, function(logID, errorMessage1) {
+                recieveMessage(data.cmd, data, function(logID, errorMessage1) {
                   if(logID)
                     sendMessage(ws, {"status": "success", "logid": logID});
                   else
