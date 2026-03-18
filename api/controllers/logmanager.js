@@ -5,6 +5,7 @@ const mysql = require('mysql2/promise');
 
 //const AVBL_LOGGERS= {};
 const LOGS = {};
+var MYSQL_TABLES = {};
 
 module.exports = {
     initialize: function() {
@@ -147,7 +148,7 @@ module.exports = {
 
         // console.log("XXX", LOGS[logID], logData, LOGS[logID].data.logdb);
         if(LOGS[logID]!=null && LOGS[logID].dbcon) {
-            insertDBRecord(LOGS[logID].dbcon, LOGS[logID].data.logdb.type, logData, callback, LOGS[logID].data.logdb);
+            insertDBRecord(logID, LOGS[logID].dbcon, LOGS[logID].data.logdb.type, logData, callback, LOGS[logID].data.logdb);
         } else {
             callback({"status": "success", "logid": 0});
         }
@@ -172,14 +173,14 @@ module.exports = {
 
         // console.log("XXX", LOGS[logID], logData, LOGS[logID].data.logdb);
         if(LOGS[logID]!=null && LOGS[logID].dbcon) {
-            updateDBRecord(LOGS[logID].dbcon, LOGS[logID].data.logdb.type, logUID, logData, callback, LOGS[logID].data.logdb);
+            updateDBRecord(logID, LOGS[logID].dbcon, LOGS[logID].data.logdb.type, logUID, logData, callback, LOGS[logID].data.logdb);
         } else {
             callback({"status": "success", "logid": 0});
         }
     },
 }
 
-async function insertDBRecord(dbCon, dbType, logData, callback, logDBConfig = {}) {
+async function insertDBRecord(logID, dbCon, dbType, logData, callback, logDBConfig = {}) {
     // console.log("insertDBRecord", dbCon, dbType, logData);
     
     switch(dbType) {
@@ -198,14 +199,29 @@ async function insertDBRecord(dbCon, dbType, logData, callback, logDBConfig = {}
             break;
         case "mysql":
             try {
-                var dbTable = logData.log_key;
+                var dbTable = `log_${logData.log_key}`;
 
                 // Check if table exists for given logData.log_key else create one else use default
 
-                const [results, fields] = await dbCon.query("SHOW TABLES");
-                const tableList = results.map(a=>a[fields[0].name]);
-                if(!tableList.includes(dbTable)) {
-                    await generateMySQLLogTable(dbTable, dbCon);
+                // MYSQL_TABLES
+                if(!MYSQL_TABLES[logID]) MYSQL_TABLES[logID] = [];
+
+                if(!MYSQL_TABLES[logID].includes(dbTable)) {
+                    const [results, fields] = await dbCon.query("SHOW TABLES");
+                    MYSQL_TABLES[logID] = results.map(a=>a[fields[0].name]);
+
+                    if(!MYSQL_TABLES[logID].includes(dbTable)) {
+                        await generateMySQLLogTable(dbTable, dbCon);
+
+                        const [results1, fields1] = await dbCon.query("SHOW TABLES");
+                        MYSQL_TABLES[logID] = results1.map(a=>a[fields[0].name]);
+
+                        if(!MYSQL_TABLES[logID].includes(dbTable)) {
+                            console.log("Error creating Log Table, check database");
+                            callback(false, "Error creating Log Table, check database");
+                            return;
+                        }
+                    }
                 }
 
                 var cols = [];
@@ -240,7 +256,7 @@ async function insertDBRecord(dbCon, dbType, logData, callback, logDBConfig = {}
     }
 }
 
-async function updateDBRecord(dbCon, dbType, logUID, logData, callback, logDBConfig = {}) {
+async function updateDBRecord(logID, dbCon, dbType, logUID, logData, callback, logDBConfig = {}) {
     if(!logUID) {
         callback(0);
         return;
@@ -262,7 +278,7 @@ async function updateDBRecord(dbCon, dbType, logUID, logData, callback, logDBCon
             break;
         case "mysql":
             try {
-                var dbTable = logData.log_key;
+                var dbTable = `log_${logData.log_key}`;
 
                 var fData = [];
                 var vals = [];
