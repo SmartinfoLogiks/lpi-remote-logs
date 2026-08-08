@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log Explorer</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-base:       #0d0f11;
+      --bg-surface:    #13161a;
+      --bg-elevated:   #1a1e24;
+      --bg-hover:      #21262e;
+      --border:        #252b34;
+      --border-bright: #2e3641;
+      --accent:        #39ff8b;
+      --accent-dim:    #1a7a43;
+      --accent-glow:   rgba(57,255,139,.18);
+      --text-primary:  #e8edf2;
+      --text-secondary:#7a8795;
+      --text-muted:    #4a5568;
+      --font-display:  'Syne', sans-serif;
+      --font-mono:     'JetBrains Mono', monospace;
+
+      --level-error:   #ff4d6d;
+      --level-warn:    #ffb84d;
+      --level-info:    #4da6ff;
+      --level-debug:   #b48aff;
+      --level-verbose: #7a8795;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Scanline overlay ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.04) 2px,
+        rgba(0,0,0,.04) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ─── Header ─── */
+    #app-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: .5px;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .brand .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--accent); }
+      50%       { opacity: .5; box-shadow: 0 0 4px var(--accent); }
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    #connection-badge {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .25rem .65rem;
+      border-radius: 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      font-size: 11px;
+      transition: all .3s;
+    }
+
+    #connection-badge .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background .3s;
+    }
+
+    #connection-badge.connected .dot {
+      background: var(--accent);
+      box-shadow: 0 0 5px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    /* ─── Layout ─── */
+    #layout {
+      display: flex;
+      height: calc(100vh - 58px);
+    }
+
+    /* ─── Sidebar ─── */
+    #sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-section {
+      padding: 1rem 1rem .5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-label {
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      margin-bottom: .75rem;
+    }
+
+    /* Level filters */
+    .level-filter-btn {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      width: 100%;
+      padding: .35rem .6rem;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all .15s;
+      text-align: left;
+      margin-bottom: 2px;
+    }
+
+    .level-filter-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .level-filter-btn.active { background: var(--bg-elevated); }
+
+    .level-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .level-count {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+
+    .level-filter-btn.active .level-count {
+      background: var(--bg-hover);
+    }
+
+    /* Source list */
+    #source-list { list-style: none; padding: 0; }
+
+    .source-item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .3rem .6rem;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 11px;
+      transition: all .15s;
+      margin-bottom: 2px;
+    }
+
+    .source-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .source-item.active { background: var(--bg-elevated); color: var(--accent); }
+
+    .source-item i { font-size: 10px; flex-shrink: 0; }
+
+    /* Sidebar stats */
+    #sidebar-stats {
+      padding: 1rem;
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: .3rem;
+    }
+
+    .stat-row span:last-child { color: var(--text-secondary); }
+
+    /* ─── Main content ─── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Toolbar */
+    #toolbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: .6rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+    }
+
+    #search-wrap {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+    }
+
+    #search-wrap i {
+      position: absolute;
+      left: .7rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    #log-search {
+      width: 100%;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      border-radius: 7px;
+      padding: .4rem .75rem .4rem 2rem;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    #log-search::placeholder { color: var(--text-muted); }
+    #log-search:focus { border-color: var(--accent-dim); box-shadow: 0 0 0 2px var(--accent-glow); }
+
+    .tb-select {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      border-radius: 7px;
+      padding: .4rem .65rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+
+    .tb-select:focus { border-color: var(--accent-dim); }
+
+    .tb-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      border-radius: 7px;
+      padding: .4rem .7rem;
+      color: var(--text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+
+    .tb-btn:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--text-muted); }
+    .tb-btn.active { background: var(--accent-glow); border-color: var(--accent-dim); color: var(--accent); }
+
+    /* ─── Log table ─── */
+    #log-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+    }
+
+    #log-container::-webkit-scrollbar { width: 6px; }
+    #log-container::-webkit-scrollbar-track { background: var(--bg-base); }
+    #log-container::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+
+    #log-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    #log-table thead th {
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-bright);
+      padding: .5rem .75rem;
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    #log-table colgroup col:nth-child(1) { width: 160px; }
+    #log-table colgroup col:nth-child(2) { width: 80px; }
+    #log-table colgroup col:nth-child(3) { width: 130px; }
+    #log-table colgroup col:nth-child(4) { width: auto; }
+    #log-table colgroup col:nth-child(5) { width: 50px; }
+
+    .log-row {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background .1s;
+      animation: rowIn .15s ease-out;
+    }
+
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateX(-4px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-row:hover { background: var(--bg-hover); }
+    .log-row.expanded { background: var(--bg-elevated); }
+
+    .log-row td {
+      padding: .4rem .75rem;
+      vertical-align: top;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+    }
+
+    .log-row td.td-msg {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text-primary);
+    }
+
+    .ts-cell  { color: var(--text-secondary); font-size: 11px; }
+    .src-cell { color: var(--text-muted); font-size: 11px; }
+
+    /* Level badges */
+    .lvl-badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    .lvl-error  { background: rgba(255,77,109,.15); color: var(--level-error);   border: 1px solid rgba(255,77,109,.3); }
+    .lvl-warn   { background: rgba(255,184,77,.12); color: var(--level-warn);    border: 1px solid rgba(255,184,77,.3); }
+    .lvl-info   { background: rgba(77,166,255,.12); color: var(--level-info);    border: 1px solid rgba(77,166,255,.3); }
+    .lvl-debug  { background: rgba(180,138,255,.12);color: var(--level-debug);   border: 1px solid rgba(180,138,255,.3); }
+    .lvl-verbose{ background: rgba(122,135,149,.1); color: var(--level-verbose); border: 1px solid rgba(122,135,149,.25); }
+
+    /* Row level stripe */
+    .log-row.level-error   td:first-child { border-left: 2px solid var(--level-error); }
+    .log-row.level-warn    td:first-child { border-left: 2px solid var(--level-warn); }
+    .log-row.level-info    td:first-child { border-left: 2px solid var(--level-info); }
+    .log-row.level-debug   td:first-child { border-left: 2px solid var(--level-debug); }
+    .log-row.level-verbose td:first-child { border-left: 2px solid var(--level-verbose); }
+
+    /* Expand icon */
+    .expand-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 10px;
+      padding: 0 4px;
+      transition: color .15s;
+    }
+    .expand-btn:hover { color: var(--text-primary); }
+
+    /* Detail row */
+    .detail-row td {
+      padding: 0 !important;
+      background: var(--bg-base) !important;
+    }
+
+    .detail-inner {
+      padding: .75rem 1rem .75rem 2.5rem;
+      border-bottom: 1px solid var(--border-bright);
+      font-size: 11.5px;
+      line-height: 1.6;
+    }
+
+    .detail-inner pre {
+      background: #0a0c0e;
+      border: 1px solid var(--border-bright);
+      border-radius: 6px;
+      padding: .75rem 1rem;
+      overflow-x: auto;
+      margin-top: .5rem;
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .detail-field { display: flex; gap: .5rem; margin-bottom: .25rem; }
+    .detail-key { color: var(--text-muted); min-width: 80px; flex-shrink: 0; }
+    .detail-val { color: var(--text-primary); }
+
+    /* Highlight search match */
+    mark {
+      background: rgba(57,255,139,.25);
+      color: var(--accent);
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    /* ─── Status bar ─── */
+    #statusbar {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      padding: .35rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    #statusbar .sb-left { display: flex; align-items: center; gap: 1.25rem; }
+    #statusbar .sb-right { display: flex; align-items: center; gap: 1rem; }
+
+    .sb-pill {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+    }
+
+    .sb-pill i { font-size: 10px; }
+
+    /* ─── Empty state ─── */
+    #empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      gap: .75rem;
+    }
+
+    #empty-state i { font-size: 2.5rem; color: var(--border-bright); }
+    #empty-state p { font-family: var(--font-display); font-size: .85rem; }
+
+    /* ─── Loading spinner ─── */
+    #loading-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(13,15,17,.7);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .spinner {
+      width: 28px; height: 28px;
+      border: 2px solid var(--border-bright);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── Toast ─── */
+    #toast-area {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      z-index: 9000;
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+    }
+
+    .toast-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      padding: .6rem 1rem;
+      font-size: 12px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      animation: toastIn .2s ease-out;
+      box-shadow: 0 4px 20px rgba(0,0,0,.4);
+    }
+
+    .toast-item.success { border-color: var(--accent-dim); }
+    .toast-item.success i { color: var(--accent); }
+    .toast-item.error { border-color: rgba(255,77,109,.4); }
+    .toast-item.error i { color: var(--level-error); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ─── Scrollbar for log container ─── */
+    #log-container { position: relative; }
+
+    /* Responsive tweaks */
+    @media (max-width: 768px) {
+      #sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════ HEADER ══════════ -->
+<header id="app-header">
+  <a href="#" class="brand">
+    <span class="dot"></span>
+    Log<span style="color:var(--accent)">Explorer</span>
+  </a>
+
+  <div class="header-meta">
+    <span id="last-refresh" style="font-size:11px;color:var(--text-muted)"></span>
+
+    <button class="tb-btn" id="btn-live" title="Toggle live tail">
+      <i class="bi bi-broadcast me-1"></i>Live
+    </button>
+
+    <div id="connection-badge">
+      <span class="dot"></span>
+      <span id="conn-text">Offline</span>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════ LAYOUT ══════════ -->
+<div id="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside id="sidebar">
+
+    <!-- Level filters -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">Log Level</div>
+
+      <button class="level-filter-btn active" data-level="all">
+        <span class="level-dot" style="background:var(--text-muted)"></span>
+        All
+        <span class="level-count" id="cnt-all">0</span>
+      </button>
+      <button class="level-filter-btn" data-level="error">
+        <span class="level-dot" style="background:var(--level-error)"></span>
+        Error
+        <span class="level-count" id="cnt-error">0</span>
+      </button>
+      <button class="level-filter-btn" data-level="warn">
+        <span class="level-dot" style="background:var(--level-warn)"></span>
+        Warn
+        <span class="level-count" id="cnt-warn">0</span>
+      </button>
+      <button class="level-filter-btn" data-level="info">
+        <span class="level-dot" style="background:var(--level-info)"></span>
+        Info
+        <span class="level-count" id="cnt-info">0</span>
+      </button>
+      <button class="level-filter-btn" data-level="debug">
+        <span class="level-dot" style="background:var(--level-debug)"></span>
+        Debug
+        <span class="level-count" id="cnt-debug">0</span>
+      </button>
+      <button class="level-filter-btn" data-level="verbose">
+        <span class="level-dot" style="background:var(--level-verbose)"></span>
+        Verbose
+        <span class="level-count" id="cnt-verbose">0</span>
+      </button>
+    </div>
+
+    <!-- Sources -->
+    <div class="sidebar-section" style="flex:1;overflow:hidden;display:flex;flex-direction:column">
+      <div class="sidebar-label">Sources</div>
+      <ul id="source-list" style="overflow-y:auto;flex:1"></ul>
+    </div>
+
+    <!-- Stats -->
+    <div id="sidebar-stats">
+      <div class="stat-row"><span>Total logs</span>     <span id="stat-total">—</span></div>
+      <div class="stat-row"><span>Filtered</span>       <span id="stat-filtered">—</span></div>
+      <div class="stat-row"><span>Time range</span>     <span id="stat-range">—</span></div>
+      <div class="stat-row"><span>Polling every</span>  <span id="stat-interval">5 s</span></div>
+    </div>
+  </aside>
+
+  <!-- ── Main panel ── -->
+  <main id="main">
+
+    <!-- Toolbar -->
+    <div id="toolbar">
+      <div id="search-wrap">
+        <i class="bi bi-search"></i>
+        <input id="log-search" type="text" placeholder="Search messages, sources, fields…" />
+      </div>
+
+      <select id="sel-limit" class="tb-select" title="Max rows">
+        <option value="100">100 rows</option>
+        <option value="250">250 rows</option>
+        <option value="500" selected>500 rows</option>
+        <option value="1000">1000 rows</option>
+      </select>
+
+      <select id="sel-sort" class="tb-select" title="Sort order">
+        <option value="desc" selected>Newest first</option>
+        <option value="asc">Oldest first</option>
+      </select>
+
+      <input type="datetime-local" id="dt-from" class="tb-select" title="From" style="color:var(--text-muted)" />
+      <input type="datetime-local" id="dt-to"   class="tb-select" title="To"   style="color:var(--text-muted)" />
+
+      <button class="tb-btn" id="btn-refresh">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+      </button>
+
+      <button class="tb-btn" id="btn-export">
+        <i class="bi bi-download me-1"></i>Export
+      </button>
+
+      <button class="tb-btn" id="btn-clear-filters">
+        <i class="bi bi-x-circle me-1"></i>Clear
+      </button>
+    </div>
+
+    <!-- Log table area -->
+    <div id="log-container">
+      <div id="loading-overlay" style="display:none;">
+        <div class="spinner"></div>
+      </div>
+
+      <table id="log-table">
+        <colgroup>
+          <col /><col /><col /><col /><col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Level</th>
+            <th>Source</th>
+            <th>Message</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+
+      <div id="empty-state" style="display:none">
+        <i class="bi bi-terminal"></i>
+        <p>No log entries found</p>
+        <small style="font-size:11px;color:var(--text-muted)">Try adjusting filters or time range</small>
+      </div>
+    </div>
+
+    <!-- Status bar -->
+    <div id="statusbar">
+      <div class="sb-left">
+        <span class="sb-pill"><i class="bi bi-list-ul"></i> <span id="sb-count">0 entries</span></span>
+        <span class="sb-pill"><i class="bi bi-funnel"></i> <span id="sb-filter">No filters</span></span>
+      </div>
+      <div class="sb-right">
+        <span id="sb-page" style="color:var(--text-muted)"></span>
+        <button class="tb-btn py-0 px-2" id="btn-prev" style="font-size:11px" disabled>‹ Prev</button>
+        <button class="tb-btn py-0 px-2" id="btn-next" style="font-size:11px" disabled>Next ›</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ══════════ TOAST AREA ══════════ -->
+<div id="toast-area"></div>
+
+<!-- ══════════ SCRIPTS ══════════ -->
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(function () {
+
+  /* ════════════════════════════════
+     CONFIG & STATE
+  ════════════════════════════════ */
+  const API = {
+    logs:    '/api/logs',
+    sources: '/api/logs/sources',
+    stats:   '/api/logs/stats',
+  };
+
+  const PAGE_SIZE = 50;
+
+  let state = {
+    logs:       [],     // all fetched logs
+    filtered:   [],     // after client-side filter
+    page:       0,
+    level:      'all',
+    source:     'all',
+    search:     '',
+    sort:       'desc',
+    limit:      500,
+    dtFrom:     null,
+    dtTo:       null,
+    liveMode:   false,
+    liveTimer:  null,
+    sources:    [],
+  };
+
+  /* ════════════════════════════════
+     TOAST
+  ════════════════════════════════ */
+  function toast(msg, type = 'success', duration = 3000) {
+    const icon = type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill';
+    const $t = $(`<div class="toast-item ${type}"><i class="bi ${icon}"></i>${msg}</div>`);
+    $('#toast-area').append($t);
+    setTimeout(() => $t.fadeOut(300, () => $t.remove()), duration);
+  }
+
+  /* ════════════════════════════════
+     CONNECTION CHECK
+  ════════════════════════════════ */
+  function setConnected(ok) {
+    if (ok) {
+      $('#connection-badge').addClass('connected');
+      $('#conn-text').text('Connected');
+    } else {
+      $('#connection-badge').removeClass('connected');
+      $('#conn-text').text('Offline');
+    }
+  }
+
+  /* ════════════════════════════════
+     FETCH LOGS
+  ════════════════════════════════ */
+  function fetchLogs(silent = false) {
+    if (!silent) showLoading(true);
+
+    const params = {
+      limit:  state.limit,
+      sort:   state.sort,
+      level:  state.level !== 'all' ? state.level : undefined,
+      source: state.source !== 'all' ? state.source : undefined,
+      from:   state.dtFrom || undefined,
+      to:     state.dtTo   || undefined,
+    };
+
+    $.ajax({
+      url:      API.logs,
+      data:     params,
+      success: (res) => {
+        setConnected(true);
+        state.logs = Array.isArray(res) ? res : (res.logs || []);
+        applyFilters();
+        updateSidebar();
+        updateLastRefresh();
+        if (!silent) toast(`Loaded ${state.logs.length} entries`, 'success');
+      },
+      error: () => {
+        setConnected(false);
+        if (!silent) toast('Failed to fetch logs', 'error');
+        useDemoData();
+      },
+      complete: () => showLoading(false),
+    });
+  }
+
+  /* ════════════════════════════════
+     DEMO DATA (fallback)
+  ════════════════════════════════ */
+  function useDemoData() {
+    const levels  = ['error','warn','info','info','info','debug','verbose'];
+    const sources = ['api-gateway','auth-service','worker','db-pool','mailer','cron'];
+    const msgs    = [
+      'Connection timeout after 5000ms',
+      'Rate limit exceeded for IP 192.168.1.105',
+      'Request processed successfully',
+      'User authenticated: uid=8821',
+      'Database query executed in 42ms',
+      'Scheduled job "cleanup" started',
+      'Cache miss – fetching from origin',
+      'JWT token issued, exp=3600',
+      'Retrying failed request (attempt 2/3)',
+      'Graceful shutdown initiated',
+      'Worker spawned on port 3001',
+      'Health check OK',
+    ];
+
+    const now = Date.now();
+    state.logs = Array.from({ length: 120 }, (_, i) => ({
+      id:        `demo-${i}`,
+      timestamp: new Date(now - i * 15000 - Math.random() * 10000).toISOString(),
+      level:     levels[Math.floor(Math.random() * levels.length)],
+      source:    sources[Math.floor(Math.random() * sources.length)],
+      message:   msgs[Math.floor(Math.random() * msgs.length)],
+      meta:      { pid: Math.floor(Math.random() * 9999), node: `node-${(Math.random()*4|0)+1}` },
+    }));
+
+    applyFilters();
+    updateSidebar();
+    updateLastRefresh();
+    toast('Demo data loaded (backend offline)', 'error');
+  }
+
+  /* ════════════════════════════════
+     FILTER + RENDER
+  ════════════════════════════════ */
+  function applyFilters() {
+    let data = [...state.logs];
+
+    if (state.level !== 'all')
+      data = data.filter(l => l.level === state.level);
+
+    if (state.source !== 'all')
+      data = data.filter(l => l.source === state.source);
+
+    if (state.search) {
+      const q = state.search.toLowerCase();
+      data = data.filter(l =>
+        (l.message || '').toLowerCase().includes(q) ||
+        (l.source  || '').toLowerCase().includes(q) ||
+        (l.level   || '').toLowerCase().includes(q)
+      );
+    }
+
+    state.filtered = data;
+    state.page     = 0;
+    renderPage();
+    updateStatusBar();
+  }
+
+  function renderPage() {
+    const start = state.page * PAGE_SIZE;
+    const slice = state.filtered.slice(start, start + PAGE_SIZE);
+    const $tbody = $('#log-tbody').empty();
+
+    if (state.filtered.length === 0) {
+      $('#empty-state').css('display','flex');
+      $('#log-table').hide();
+      return;
+    }
+
+    $('#empty-state').hide();
+    $('#log-table').show();
+
+    slice.forEach(log => {
+      const ts = formatTimestamp(log.timestamp);
+      const lvl = (log.level || 'info').toLowerCase();
+      const msg = highlight(escapeHtml(log.message || ''), state.search);
+
+      const $tr = $(`
+        <tr class="log-row level-${lvl}" data-id="${escapeHtml(log.id || '')}">
+          <td class="ts-cell">${ts}</td>
+          <td><span class="lvl-badge lvl-${lvl}">${lvl}</span></td>
+          <td class="src-cell">${escapeHtml(log.source || '—')}</td>
+          <td class="td-msg">${msg}</td>
+          <td><button class="expand-btn" title="Expand"><i class="bi bi-chevron-down"></i></button></td>
+        </tr>
+      `);
+
+      $tr.on('click', function (e) {
+        if ($(e.target).closest('.expand-btn').length) {
+          toggleDetail($tr, log);
+        } else {
+          toggleDetail($tr, log);
+        }
+      });
+
+      $tbody.append($tr);
+    });
+
+    updatePager();
+  }
+
+  function toggleDetail($tr, log) {
+    const $next = $tr.next('.detail-row');
+    if ($next.length) {
+      $next.remove();
+      $tr.removeClass('expanded');
+      $tr.find('.expand-btn i').attr('class','bi bi-chevron-down');
+      return;
+    }
+
+    $tr.addClass('expanded');
+    $tr.find('.expand-btn i').attr('class','bi bi-chevron-up');
+
+    const metaStr = log.meta ? JSON.stringify(log.meta, null, 2) : 'null';
+
+    const $detail = $(`
+      <tr class="detail-row">
+        <td colspan="5">
+          <div class="detail-inner">
+            <div class="detail-field"><span class="detail-key">timestamp</span><span class="detail-val">${escapeHtml(log.timestamp || '')}</span></div>
+            <div class="detail-field"><span class="detail-key">level</span><span class="detail-val">${escapeHtml(log.level || '')}</span></div>
+            <div class="detail-field"><span class="detail-key">source</span><span class="detail-val">${escapeHtml(log.source || '')}</span></div>
+            <div class="detail-field"><span class="detail-key">message</span><span class="detail-val">${escapeHtml(log.message || '')}</span></div>
+            <div class="detail-field"><span class="detail-key">meta</span></div>
+            <pre>${escapeHtml(metaStr)}</pre>
+          </div>
+        </td>
+      </tr>
+    `);
+
+    $tr.after($detail);
+  }
+
+  /* ════════════════════════════════
+     SIDEBAR
+  ════════════════════════════════ */
+  function updateSidebar() {
+    const counts = { all: state.logs.length, error:0, warn:0, info:0, debug:0, verbose:0 };
+    const srcMap  = {};
+
+    state.logs.forEach(l => {
+      const lv = (l.level || '').toLowerCase();
+      if (counts[lv] !== undefined) counts[lv]++;
+      srcMap[l.source] = (srcMap[l.source] || 0) + 1;
+    });
+
+    Object.keys(counts).forEach(k => $(`#cnt-${k}`).text(counts[k]));
+
+    state.sources = Object.keys(srcMap).sort();
+    const $ul = $('#source-list').empty();
+    $ul.append(`<li class="source-item ${state.source==='all'?'active':''}" data-source="all"><i class="bi bi-layers"></i> All sources <span class="level-count ms-auto">${state.logs.length}</span></li>`);
+
+    state.sources.forEach(s => {
+      const $li = $(`<li class="source-item ${state.source===s?'active':''}" data-source="${escapeHtml(s)}"><i class="bi bi-box"></i> ${escapeHtml(s)} <span class="level-count ms-auto">${srcMap[s]}</span></li>`);
+      $ul.append($li);
+    });
+
+    // Stats
+    $('#stat-total').text(state.logs.length);
+    $('#stat-filtered').text(state.filtered.length);
+
+    if (state.logs.length) {
+      const times = state.logs.map(l => new Date(l.timestamp).getTime()).filter(Boolean);
+      if (times.length >= 2) {
+        const span = (Math.max(...times) - Math.min(...times)) / 1000;
+        $('#stat-range').text(span < 3600 ? `${Math.round(span/60)} min` : `${Math.round(span/3600)} hr`);
+      }
+    }
+  }
+
+  /* ════════════════════════════════
+     STATUS BAR
+  ════════════════════════════════ */
+  function updateStatusBar() {
+    $('#sb-count').text(`${state.filtered.length} entries`);
+    const filters = [];
+    if (state.level !== 'all')   filters.push(`level:${state.level}`);
+    if (state.source !== 'all')  filters.push(`src:${state.source}`);
+    if (state.search)            filters.push(`q:"${state.search}"`);
+    $('#sb-filter').text(filters.length ? filters.join(' · ') : 'No filters');
+    $('#stat-filtered').text(state.filtered.length);
+  }
+
+  function updatePager() {
+    const total = state.filtered.length;
+    const pages = Math.ceil(total / PAGE_SIZE) || 1;
+    const cur   = state.page + 1;
+    const start = state.page * PAGE_SIZE + 1;
+    const end   = Math.min(start + PAGE_SIZE - 1, total);
+    $('#sb-page').text(total ? `${start}–${end} of ${total}` : '');
+    $('#btn-prev').prop('disabled', state.page === 0);
+    $('#btn-next').prop('disabled', state.page >= pages - 1);
+  }
+
+  /* ════════════════════════════════
+     HELPERS
+  ════════════════════════════════ */
+  function formatTimestamp(ts) {
+    if (!ts) return '—';
+    try {
+      const d = new Date(ts);
+      return d.toLocaleString('en-GB', { hour12: false,
+        year:'2-digit', month:'2-digit', day:'2-digit',
+        hour:'2-digit', minute:'2-digit', second:'2-digit' });
+    } catch { return ts; }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function highlight(text, query) {
+    if (!query) return text;
+    const q = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp(`(${q})`, 'gi'), '<mark>$1</mark>');
+  }
+
+  function showLoading(v) {
+    $('#loading-overlay').css('display', v ? 'flex' : 'none');
+  }
+
+  function updateLastRefresh() {
+    const now = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    $('#last-refresh').text(`Refreshed ${now}`);
+  }
+
+  /* ════════════════════════════════
+     LIVE MODE
+  ════════════════════════════════ */
+  function setLiveMode(on) {
+    state.liveMode = on;
+    clearInterval(state.liveTimer);
+    $('#btn-live').toggleClass('active', on);
+    $('#stat-interval').text(on ? '5 s' : 'Manual');
+    if (on) state.liveTimer = setInterval(() => fetchLogs(true), 5000);
+  }
+
+  /* ════════════════════════════════
+     EXPORT
+  ════════════════════════════════ */
+  function exportLogs() {
+    if (!state.filtered.length) { toast('Nothing to export', 'error'); return; }
+    const header = 'timestamp,level,source,message\n';
+    const rows = state.filtered.map(l =>
+      [l.timestamp, l.level, l.source, `"${(l.message||'').replace(/"/g,'""')}"`].join(',')
+    ).join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url;
+    a.download = `logs_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(`Exported ${state.filtered.length} rows`);
+  }
+
+  /* ════════════════════════════════
+     EVENT BINDINGS
+  ════════════════════════════════ */
+
+  // Level filter
+  $(document).on('click', '.level-filter-btn', function () {
+    state.level = $(this).data('level');
+    state.page  = 0;
+    $('.level-filter-btn').removeClass('active');
+    $(this).addClass('active');
+    applyFilters();
+  });
+
+  // Source filter
+  $(document).on('click', '.source-item', function () {
+    state.source = $(this).data('source');
+    state.page   = 0;
+    $('.source-item').removeClass('active');
+    $(this).addClass('active');
+    applyFilters();
+  });
+
+  // Search
+  let searchTimer;
+  $('#log-search').on('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.search = $(this).val().trim();
+      applyFilters();
+    }, 250);
+  });
+
+  // Sort
+  $('#sel-sort').on('change', function () {
+    state.sort = $(this).val();
+    fetchLogs();
+  });
+
+  // Limit
+  $('#sel-limit').on('change', function () {
+    state.limit = parseInt($(this).val());
+    fetchLogs();
+  });
+
+  // Date range
+  $('#dt-from').on('change', function () { state.dtFrom = $(this).val() ? new Date($(this).val()).toISOString() : null; });
+  $('#dt-to').on('change',   function () { state.dtTo   = $(this).val() ? new Date($(this).val()).toISOString() : null; });
+
+  // Refresh
+  $('#btn-refresh').on('click', () => fetchLogs());
+
+  // Live
+  $('#btn-live').on('click', function () { setLiveMode(!state.liveMode); });
+
+  // Export
+  $('#btn-export').on('click', exportLogs);
+
+  // Clear filters
+  $('#btn-clear-filters').on('click', function () {
+    state.level  = 'all';
+    state.source = 'all';
+    state.search = '';
+    state.dtFrom = null;
+    state.dtTo   = null;
+    $('#log-search').val('');
+    $('#dt-from, #dt-to').val('');
+    $('.level-filter-btn').removeClass('active').filter('[data-level="all"]').addClass('active');
+    applyFilters();
+    toast('Filters cleared');
+  });
+
+  // Pagination
+  $('#btn-prev').on('click', function () { if (state.page > 0) { state.page--; renderPage(); } });
+  $('#btn-next').on('click', function () {
+    const pages = Math.ceil(state.filtered.length / PAGE_SIZE);
+    if (state.page < pages - 1) { state.page++; renderPage(); }
+  });
+
+  /* ════════════════════════════════
+     INIT
+  ════════════════════════════════ */
+  fetchLogs();
+
+});
+</script>
+
+</body>
+</html>

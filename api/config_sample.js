@@ -13,6 +13,7 @@ module.exports = {
 	host: process.env.HOST || "0.0.0.0",
 
 	log_port: 9091,
+	dashboard_port: 9092,
 
 	welcome: "Welcome to LogiksLog Server",
 
